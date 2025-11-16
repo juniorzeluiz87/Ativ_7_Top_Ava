@@ -1,0 +1,74 @@
+# Instalar dependências (executar esta célula apenas uma vez)
+!pip install -U openai-whisper
+!pip install torch  # garante que o PyTorch esteja disponível
+!pip install transformers
+
+# Importações
+import whisper
+import subprocess
+from transformers import pipeline
+
+# Função para transcrever áudio com Whisper
+def transcrever_audio(caminho_arquivo):
+    """
+    Função para transcrever áudio usando Whisper.
+    :param caminho_arquivo: Caminho do arquivo de áudio (.wav ou .mp3)
+    :return: Texto transcrito
+    """
+    print("Carregando modelo Whisper...")
+    model = whisper.load_model("base")  # pode usar "small", "medium", "large"
+    print("Transcrevendo áudio...")
+    result = model.transcribe(caminho_arquivo)
+    return result['text']
+
+# Função para gerar resumo com Ollama
+def gerar_resumo_ollama(texto):
+    """
+    Função para enviar texto ao Ollama e gerar pontos-chave.
+    :param texto: Texto transcrito
+    :return: Resumo com pontos-chave
+    """
+    prompt = f"Resuma o seguinte texto destacando os pontos-chave:\n\n{texto}"
+    print("Enviando texto ao Ollama...")
+    result = subprocess.run(
+        ["ollama", "run", "llama3.2:latest"],
+        input=prompt.encode("utf-8"),
+        capture_output=True
+    )
+    return result.stdout.decode("utf-8")
+
+from google.colab import files
+uploaded = files.upload()
+
+# Defina o caminho do arquivo de áudio
+# No Colab, você pode fazer upload do arquivo com:
+# from google.colab import files
+# uploaded = files.upload()
+# E depois usar o nome do arquivo enviado
+arquivo_audio = "Ativ_7_Top_Ava_5.m4a"  # ajuste para o nome do arquivo no Colab
+
+# Criar pipeline de resumo
+summarizer = pipeline("summarization", model="facebook/bart-large-cnn")
+
+def gerar_resumo(texto):
+    """
+    Gera pontos-chave, mas trata textos muito curtos.
+    """
+    if not texto.strip():
+        return "Nenhum conteúdo transcrito para resumir."
+
+    input_len = len(texto.split())
+    if input_len < 5:
+        return f"O áudio contém apenas: {texto}"
+
+    resumo = summarizer(texto, max_length=30, min_length=5, do_sample=False)
+    return resumo[0]['summary_text']
+
+texto_transcrito = transcrever_audio(arquivo_audio)
+print("\n--- Texto Transcrito ---")
+print(texto_transcrito)
+
+resumo = gerar_resumo(texto_transcrito)
+print("\n--- Pontos-Chave ---")
+print(resumo)
+
